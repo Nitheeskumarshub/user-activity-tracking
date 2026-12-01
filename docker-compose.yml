@@ -1,0 +1,39 @@
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: apppulse-backend
+    env_file:
+      - ./backend/.env
+    environment:
+      DATABASE_URL: ${DATABASE_URL_DOCKER:?Database URL is required}
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      apppulse-network:
+        aliases:
+          - backend
+
+  frontend:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ""
+        VITE_TRACKING_KEY: ${VITE_TRACKING_KEY:?Tracking key is required}
+    container_name: apppulse-frontend
+    ports:
+      - "5174:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - apppulse-network
+
+networks:
+  apppulse-network:
+    external: true
+    name: employee-activity-tracking_default
