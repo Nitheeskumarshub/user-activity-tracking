@@ -1,5 +1,18 @@
 
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: apppulse-postgres
+    environment:
+      POSTGRES_USER: appuser
+      POSTGRES_PASSWORD: ChangeThisPassword
+      POSTGRES_DB: appdb
+    volumes:
+      - apppulse_postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - apppulse-network
+
   backend:
     build:
       context: ./backend
@@ -10,7 +23,9 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Database URL is required}
     ports:
-      - "8000:8000"
+      - "8788:8788"
+    depends_on:
+      - postgres
     restart: unless-stopped
     networks:
       apppulse-network:
@@ -22,18 +37,20 @@ services:
       context: ./dashboard
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ""
+        VITE_API_URL: "http://iot-lmw-001.dx.petrus.local:8788"
         VITE_TRACKING_KEY: ${VITE_TRACKING_KEY:?Tracking key is required}
     container_name: apppulse-frontend
     ports:
-      - "5174:80"
+      - "8180:80"
     depends_on:
       - backend
     restart: unless-stopped
     networks:
       - apppulse-network
 
+volumes:
+  apppulse_postgres_data:
+
 networks:
   apppulse-network:
-    external: true
-    name: employee-activity-tracking_default
+    driver: bridge
