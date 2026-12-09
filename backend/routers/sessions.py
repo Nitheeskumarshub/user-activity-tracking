@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api", tags=["Sessions"], dependencies=[Depends(verif
 @router.get("/sessions")
 def list_sessions(
     employee_id: Optional[str] = None,
+    employee_ids: Optional[str] = None,
     employee_name: Optional[str] = None,
     application_name: Optional[str] = None,
     session_id: Optional[str] = None,
@@ -27,7 +28,10 @@ def list_sessions(
 ):
     expire_stale_sessions(db)
     q = db.query(EmployeeSession)
-    if employee_id:
+    if employee_ids:
+        ids = [value.strip() for value in employee_ids.split(",") if value.strip()]
+        if ids: q = q.filter(EmployeeSession.employee_id.in_(ids))
+    elif employee_id:
         # Support partial, case-insensitive Employee ID searches while typing,
         # matching the behaviour of the Employee Name filter.
         q = q.filter(EmployeeSession.employee_id.ilike(f"%{employee_id}%"))
@@ -76,6 +80,7 @@ def get_session(session_id: str, db: Session = Depends(get_db)):
 @router.get("/activities")
 def list_activities(
     employee_id: Optional[str] = None,
+    employee_ids: Optional[str] = None,
     employee_name: Optional[str] = None,
     application_name: Optional[str] = None,
     page_name: Optional[str] = None,
@@ -87,7 +92,10 @@ def list_activities(
     db: Session = Depends(get_db),
 ):
     q = db.query(PageActivity)
-    if employee_id:
+    if employee_ids:
+        ids = [value.strip() for value in employee_ids.split(",") if value.strip()]
+        if ids: q = q.filter(PageActivity.employee_id.in_(ids))
+    elif employee_id:
         q = q.filter(PageActivity.employee_id == employee_id)
     if application_name:
         q = q.filter(PageActivity.application_name == application_name)

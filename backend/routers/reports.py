@@ -171,6 +171,7 @@ def export_session_page_activities(session_id: str, db: Session = Depends(get_db
 @router.get("/export")
 def export_excel(
     employee_id: Optional[str] = None,
+    employee_ids: Optional[str] = None,
     employee_name: Optional[str] = None,
     application_name: Optional[str] = None,
     page_name: Optional[str] = None,
@@ -184,7 +185,12 @@ def export_excel(
         raise HTTPException(status_code=400, detail="report_type must be all, sessions, or pages")
     sq = db.query(EmployeeSession)
     pq = db.query(PageActivity)
-    if employee_id:
+    if employee_ids:
+        selected_ids = [value.strip() for value in employee_ids.split(",") if value.strip()]
+        if selected_ids:
+            sq = sq.filter(EmployeeSession.employee_id.in_(selected_ids))
+            pq = pq.filter(PageActivity.employee_id.in_(selected_ids))
+    elif employee_id:
         sq = sq.filter(EmployeeSession.employee_id == employee_id)
         pq = pq.filter(PageActivity.employee_id == employee_id)
     if application_name:

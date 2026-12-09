@@ -144,6 +144,9 @@ def analytics(
     application_name: Optional[str] = None,
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
+    employee_id: Optional[str] = None,
+    employee_name: Optional[str] = None,
+    session_status: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
     sq = db.query(EmployeeSession)
@@ -159,6 +162,12 @@ def analytics(
     if application_name:
         sq = sq.filter(EmployeeSession.application_name == application_name)
         pq = pq.filter(PageActivity.application_name == application_name)
+    if employee_id:
+        sq = sq.filter(EmployeeSession.employee_id.ilike(f"%{employee_id.strip()}%"))
+    if employee_name:
+        sq = sq.filter(EmployeeSession.employee_name.ilike(f"%{employee_name.strip()}%"))
+    if session_status:
+        sq = sq.filter(EmployeeSession.session_status == session_status.upper())
 
     sessions = sq.order_by(EmployeeSession.login_timestamp.asc()).all()
     pages = pq.all()
@@ -212,6 +221,46 @@ def analytics(
             for key, count in sorted(page_counts.items(), key=lambda item: item[1], reverse=True)[:10]
         ],
         "daily_working_hours": [{"date": day, "seconds": seconds} for day, seconds in sorted(daily_seconds.items())],
+    }
+
+
+@router.get("/analytics/pages")
+def page_analytics(
+    application_name: str,
+    employee_id: str,
+    date_from: Optional[date] = None,
+    date_to: Optional[date] = None,
+    db: Session = Depends(get_db),
+):
+    """Return total recorded page time for one employee in one application."""
+    query = db.query(PageActivity).filter(
+        PageActivity.application_name == application_name,
+        PageActivity.employee_id == employee_id,
+    )
+    if date_from:
+        start, _ = _bounds(date_from)
+        query = query.filter(PageActivity.entry_timestamp >= start)
+    if date_to:
+        _, end = _bounds(date_to)
+        query = query.filter(PageActivity.entry_timestamp < end)
+
+    rows = query.all()
+    totals = {}
+    for page in rows:
+        # Page duration represents time spent on the page; fall back to active time if absent.
+        seconds = page.page_duration_seconds
+        if seconds is None:
+            seconds = page.active_duration_seconds
+        seconds = max(0, int(seconds or 0))
+        totals[page.page_name] = totals.get(page.page_name, 0) + seconds
+
+    return {
+        "application_name": application_name,
+        "employee_id": employee_id,
+        "page_working_hours": [
+            {"page_name": page_name, "seconds": seconds}
+            for page_name, seconds in sorted(totals.items(), key=lambda item: item[1], reverse=True)
+        ],
     }
 
 

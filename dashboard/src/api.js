@@ -51,6 +51,7 @@ export const api = {
     URL.revokeObjectURL(u);
   },
   managementAnalytics: (params) => client.get("/api/management/analytics", { params }).then((r) => r.data),
+  managementPageAnalytics: (params) => client.get("/api/management/analytics/pages", { params }).then((r) => r.data),
   managementNotifications: () => client.get("/api/management/notifications").then((r) => r.data),
   sessions: (params) => client.get("/api/sessions", { params }).then((r) => r.data),
   activities: (params) => client.get("/api/activities", { params }).then((r) => r.data),

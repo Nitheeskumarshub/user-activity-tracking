@@ -171,7 +171,6 @@ def create_user(
 
 
 class ChangePasswordInput(BaseModel):
-    current_password: str = Field(min_length=1, max_length=128)
     new_password: str = Field(min_length=8, max_length=128)
 
 
@@ -196,10 +195,8 @@ def change_password(
     admin: str = Depends(require_admin),
 ):
     user = db.query(AdminUser).filter(AdminUser.username == admin, AdminUser.is_active == True).first()
-    if not user or not verify_password(payload.current_password, user.password_hash):
-        raise HTTPException(status_code=400, detail="Current password is incorrect")
-    if payload.current_password == payload.new_password:
-        raise HTTPException(status_code=400, detail="New password must be different from current password")
+    if not user:
+        raise HTTPException(status_code=404, detail="Admin account not found")
     user.password_hash = hash_password(payload.new_password)
     db.commit()
     return {"message": "Password changed successfully. Please sign in again."}

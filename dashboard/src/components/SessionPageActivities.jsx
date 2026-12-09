@@ -59,7 +59,12 @@ export default function SessionPageActivities({ session, onBack }) {
       <div className="page-heading">
         <div>
           <div className="eyebrow">SESSION DETAILS</div>
-          <h2>Page Activities</h2>
+          <div className="working-hours-title">
+            <button type="button" className="chart-back-button" onClick={onBack} aria-label="Go back" title="Go back">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
+            </button>
+            <h2>Page Activities</h2>
+          </div>
           <p>
             {session.employee_name || "-"} ({session.employee_id})
             {" · "}{session.application_name}
@@ -74,25 +79,22 @@ export default function SessionPageActivities({ session, onBack }) {
           >
             {exporting ? "Exporting..." : "Export as Excel"}
           </button>
-          <button className="secondary" onClick={onBack}>
-            Back to Employee Sessions
-          </button>
         </div>
       </div>
 
       <div className="panel session-info-panel">
         <div className="section-heading">
-          <h2>Employee Session Details</h2>
+          <h2>User Session Details</h2>
         </div>
 
         <div className="session-info-grid">
           <div>
-            <span>Employee ID</span>
+            <span>User ID</span>
             <strong>{sessionInfo.employee_id || session.employee_id}</strong>
           </div>
 
           <div>
-            <span>Employee Name</span>
+            <span>User Name</span>
             <strong>
               {details?.employee_name || session.employee_name || "-"}
             </strong>
