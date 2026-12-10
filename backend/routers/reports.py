@@ -1,5 +1,6 @@
 from io import BytesIO
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -14,13 +15,25 @@ from models import Employee, EmployeeSession, PageActivity
 
 router = APIRouter(prefix="/api/reports", tags=["Reports"], dependencies=[Depends(verify_tracking_auth), Depends(require_admin)])
 def _excel_datetime(value):
+    """Convert stored UTC timestamps to naive IST datetimes for Excel."""
     if value is None:
         return None
 
-    if isinstance(value, datetime) and value.tzinfo is not None:
-        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    # Database timestamps without tzinfo are stored as UTC in this application.
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
 
-    return value
+    return value.astimezone(ZoneInfo("Asia/Kolkata")).replace(tzinfo=None)
+
+
+def _format_duration(seconds):
+    """Format a duration as hours, minutes, and seconds (matching the PDF)."""
+    total = max(0, int(seconds or 0))
+    hours, remainder = divmod(total, 3600)
+    minutes, secs = divmod(remainder, 60)
+    return f"{hours}h {minutes}m {secs}s"
+
+
 @router.get("/employee/{employee_id}")
 def employee_report(employee_id: str, application_name: Optional[str] = None, db: Session = Depends(get_db)):
     session_query = db.query(EmployeeSession).filter(EmployeeSession.employee_id == employee_id)
@@ -59,44 +72,50 @@ def _build_workbook(sessions, pages, emp_map):
     wb = Workbook()
     ws = wb.active
     ws.title = "Sessions"
-    headers = ["Employee ID", "Employee Name", "Session ID", "Application",
-               "Login (UTC)", "Logout (UTC)", "Duration (s)", "Status"]
+    headers = ["S.No", "User ID", "User Name", "Application",
+               "Login (IST)", "Logout (IST)", "Duration", "Status"]
     ws.append(headers)
     for c in ws[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="305496")
         c.alignment = Alignment(horizontal="center")
-    for s in sessions:
+    for serial_no, s in enumerate(sessions, start=1):
         ws.append([
-            s.employee_id, s.employee_name or emp_map.get(s.employee_id, ""), s.session_id,
+            serial_no,
+            s.employee_id, s.employee_name or emp_map.get(s.employee_id, ""),
             s.application_name,
             _excel_datetime(s.login_timestamp),
             _excel_datetime(s.logout_timestamp),
-            s.session_duration_seconds,
+            _format_duration(s.session_duration_seconds),
             s.session_status,
         ])
     ws2 = wb.create_sheet("Page Activities")
-    headers2 = ["Employee ID", "Employee Name", "Session ID", "Application", "Page",
-                "URL", "Entry (UTC)", "Exit (UTC)", "Duration (s)", "Active (s)"]
+    headers2 = ["S.No", "User ID", "User Name", "Application", "Page",
+                "URL", "Entry (IST)", "Exit (IST)", "Duration"]
     ws2.append(headers2)
     for c in ws2[1]:
         c.font = Font(bold=True, color="FFFFFF")
         c.fill = PatternFill("solid", fgColor="305496")
         c.alignment = Alignment(horizontal="center")
-    for p in pages:
+    for serial_no, p in enumerate(pages, start=1):
         ws2.append([
-            p.employee_id, p.employee_name or emp_map.get(p.employee_id, ""), p.session_id,
+            serial_no,
+            p.employee_id, p.employee_name or emp_map.get(p.employee_id, ""),
             p.application_name, p.page_name, p.page_url,
             _excel_datetime(p.entry_timestamp),
             _excel_datetime(p.exit_timestamp),
-            p.page_duration_seconds,
-            p.active_duration_seconds,
+            _format_duration(p.page_duration_seconds),
         ])
     for w in (ws, ws2):
         for col in w.columns:
             width = max(14, min(45, max(len(str(c.value or "")) for c in col) + 2))
             w.column_dimensions[col[0].column_letter].width = width
+        for row in w.iter_rows(min_row=2):
+            for cell in row:
+                if isinstance(cell.value, datetime):
+                    cell.number_format = "mm/dd/yyyy hh:mm:ss AM/PM"
         w.freeze_panes = "A2"
+        w.auto_filter.ref = w.dimensions
     return wb
 
 @router.get("/session/{session_id}/page-activities/export")
@@ -126,9 +145,8 @@ def export_session_page_activities(session_id: str, db: Session = Depends(get_db
     worksheet = workbook.active
     worksheet.title = "Page Activities"
     worksheet.append([
-        "Employee ID", "Employee Name", "Application", "Session ID",
-        "Page Name", "Page URL", "Entry Time (UTC)", "Exit Time (UTC)",
-        "Duration (seconds)", "Active Duration (seconds)",
+        "S.No", "User ID", "User Name", "Application",
+        "Page Name", "Page URL", "Entry (IST)", "Exit (IST)", "Duration",
     ])
 
     for cell in worksheet[1]:
@@ -136,24 +154,27 @@ def export_session_page_activities(session_id: str, db: Session = Depends(get_db
         cell.fill = PatternFill("solid", fgColor="305496")
         cell.alignment = Alignment(horizontal="center")
 
-    for activity in pages:
+    for serial_no, activity in enumerate(pages, start=1):
         worksheet.append([
+            serial_no,
             session.employee_id,
             session.employee_name or (employee.employee_name if employee else ""),
             session.application_name,
-            session.session_id,
             activity.page_name,
             activity.page_url,
             _excel_datetime(activity.entry_timestamp),
             _excel_datetime(activity.exit_timestamp),
-            activity.page_duration_seconds,
-            activity.active_duration_seconds,
+            _format_duration(activity.page_duration_seconds),
         ])
 
     for column in worksheet.columns:
         width = max(14, min(48, max(len(str(cell.value or "")) for cell in column) + 2))
         worksheet.column_dimensions[column[0].column_letter].width = width
 
+    for row in worksheet.iter_rows(min_row=2):
+        for cell in row:
+            if isinstance(cell.value, datetime):
+                cell.number_format = "mm/dd/yyyy hh:mm:ss AM/PM"
     worksheet.freeze_panes = "A2"
     worksheet.auto_filter.ref = worksheet.dimensions
 

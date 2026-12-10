@@ -2215,3 +2215,48 @@ html body .workspace[data-theme="dark"] .reports-page .report-page-size select {
 html body .workspace[data-theme="dark"] .reports-page .report-page-size {
   color: #d1d5db !important;
 }
+
+
+/* FINAL FIX: employee multi-select popup is rendered through createPortal()
+   under document.body, so theme it from the active workspace theme. */
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal,
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal * {
+  color-scheme: dark;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal {
+  background: #111111 !important;
+  background-color: #111111 !important;
+  color: #f5f5f5 !important;
+  border: 1px solid #3b3b3b !important;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-options-header,
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-options-list {
+  background: #111111 !important;
+  background-color: #111111 !important;
+  color: #f5f5f5 !important;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-option,
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-option-copy,
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-select-all {
+  background: #111111 !important;
+  background-color: #111111 !important;
+  color: #f5f5f5 !important;
+  border-color: #383838 !important;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-option:hover {
+  background: #242424 !important;
+  background-color: #242424 !important;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-options-footer {
+  background: #111111 !important;
+  background-color: #111111 !important;
+  color: #b8c0ca !important;
+  border-top: 1px solid #383838 !important;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-options-header .employee-options-close {
+  color: #ffffff !important;
+  background: transparent !important;
+}
+html body:has(.workspace[data-theme="dark"]) .employee-options-portal input[type="checkbox"] {
+  accent-color: #3478d4;
+}

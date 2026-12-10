@@ -1,8 +1,7 @@
-
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: apppulse-postgres
+    container_name: apppulse-postgres-new
     environment:
       POSTGRES_USER: appuser
       POSTGRES_PASSWORD: ChangeThisPassword
@@ -17,7 +16,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: apppulse-backend
+    container_name: apppulse-backend-new
     env_file:
       - ./backend/.env
     environment:
@@ -39,7 +38,7 @@ services:
       args:
         VITE_API_URL: "http://iot-lmw-001.dx.petrus.local:8788"
         VITE_TRACKING_KEY: ${VITE_TRACKING_KEY:?Tracking key is required}
-    container_name: apppulse-frontend
+    container_name: apppulse-frontend-new
     ports:
       - "8180:80"
     depends_on:
@@ -48,9 +47,23 @@ services:
     networks:
       - apppulse-network
 
+  spin-connect-frontend-tracking:
+    image: spin-connect-tracking:latest
+    container_name: spin-connect-tracking
+    ports:
+      - "8181:80"
+    restart: unless-stopped
+    networks:
+      - apppulse-network
+      - spinconnect-bridge
+
 volumes:
   apppulse_postgres_data:
 
 networks:
   apppulse-network:
     driver: bridge
+
+  spinconnect-bridge:
+    external: true
+    name: spinconnect-bridge

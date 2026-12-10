@@ -273,10 +273,12 @@ export default function App() {
     setLoginError("");
     try {
       const result = await adminApi.login(loginForm);
-      sessionStorage.setItem("admin_token", result.access_token);
-      setToken(result.access_token);
+
+      // Install the newly issued token before authenticated requests run.
+      // Immediately display the identity returned by the login endpoint.
       setAdminToken(result.access_token);
-      setAdminProfile({ id: result.id, username: result.username });
+      setAdminProfile(result);
+      setToken(result.access_token);
     } catch (err) {
       setLoginError(err?.response?.data?.detail || "Login failed");
     }

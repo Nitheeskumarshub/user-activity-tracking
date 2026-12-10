@@ -19,21 +19,32 @@ class CreateUserInput(BaseModel):
     username: str = Field(min_length=3, max_length=80)
     full_name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=8, max_length=128)
-    phone_number: str = Field(min_length=5, max_length=25)
-    email_address: str = Field(min_length=5, max_length=254)
+    # Contact details are optional in the UI, so they must also be optional
+    # in the API. Treat blank form values as NULL rather than rejecting creation.
+    phone_number: str | None = Field(default=None, min_length=5, max_length=25)
+    email_address: str | None = Field(default=None, max_length=254)
 
-    @field_validator("email_address")
+    @field_validator("email_address", mode="before")
     @classmethod
     def check_email_address(cls, value):
-        import re
-        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", value.strip()):
+        if value is None or not str(value).strip():
+            return None
+        value = str(value).strip().lower()
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
             raise ValueError("Enter a valid email address")
-        return value.strip().lower()
+        return value
 
-    @field_validator("username", "full_name", "phone_number")
+    @field_validator("username", "full_name", mode="before")
     @classmethod
-    def strip_text(cls, value):
-        return value.strip()
+    def strip_required_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def clean_phone_number(cls, value):
+        if value is None or not str(value).strip():
+            return None
+        return str(value).strip()
 
 
 class ProfilePictureInput(BaseModel):
@@ -176,16 +187,25 @@ class ChangePasswordInput(BaseModel):
 
 class UpdateAdminInput(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
-    phone_number: str = Field(min_length=5, max_length=25)
-    email_address: str = Field(min_length=5, max_length=254)
+    phone_number: str | None = Field(default=None, min_length=5, max_length=25)
+    email_address: str | None = Field(default=None, max_length=254)
 
-    @field_validator("email_address")
+    @field_validator("email_address", mode="before")
     @classmethod
     def validate_email(cls, value):
-        value = value.strip().lower()
+        if value is None or not str(value).strip():
+            return None
+        value = str(value).strip().lower()
         if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
             raise ValueError("Enter a valid email address")
         return value
+
+    @field_validator("phone_number", mode="before")
+    @classmethod
+    def validate_phone(cls, value):
+        if value is None or not str(value).strip():
+            return None
+        return str(value).strip()
 
 
 @router.put("/me/password")

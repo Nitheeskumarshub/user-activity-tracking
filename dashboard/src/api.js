@@ -4,20 +4,35 @@ import axios from "axios";
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 const API_KEY = import.meta.env.VITE_TRACKING_KEY || "";
 
-const STORED_ADMIN_TOKEN = typeof window !== "undefined"
-  ? window.sessionStorage.getItem("admin_token")
-  : "";
-
 const client = axios.create({
   baseURL: API_URL,
   timeout: 20000,
   headers: {
     ...(API_KEY ? { "X-Tracking-Key": API_KEY } : {}),
-    ...(STORED_ADMIN_TOKEN ? { Authorization: `Bearer ${STORED_ADMIN_TOKEN}` } : {}),
   },
 });
 
+// Always attach the currently signed-in administrator's token.
+// Do not reuse a token captured when this module was first loaded.
+client.interceptors.request.use((config) => {
+  const activeToken = typeof window !== "undefined"
+    ? window.sessionStorage.getItem("admin_token")
+    : "";
+
+  config.headers = config.headers || {};
+  if (activeToken) {
+    config.headers.Authorization = `Bearer ${activeToken}`;
+  } else {
+    delete config.headers.Authorization;
+  }
+  return config;
+});
+
 export function setAdminToken(token) {
+  if (typeof window !== "undefined") {
+    if (token) window.sessionStorage.setItem("admin_token", token);
+    else window.sessionStorage.removeItem("admin_token");
+  }
   if (token) client.defaults.headers.common.Authorization = `Bearer ${token}`;
   else delete client.defaults.headers.common.Authorization;
 }

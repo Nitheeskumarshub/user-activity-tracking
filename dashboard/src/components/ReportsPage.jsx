@@ -14,11 +14,11 @@ function downloadReportPdf({ rows, type, title, start, end }) {
   const pageHeight = 595;
   const margin = 28;
   const headers = type === "sessions"
-    ? ["User ID", "User Name", "Project", "Date", "Login Time", "Logout Time", "Overall Duration"]
-    : ["User ID", "User Name", "Project", "Date", "Page Name", "Entry Time", "Exit Time", "Duration"];
+    ? ["S.No", "User ID", "User Name", "Project", "Date", "Login Time", "Logout Time", "Overall Duration"]
+    : ["S.No", "User ID", "User Name", "Project", "Page Name", "Entry Time", "Exit Time", "Duration"];
   const widths = type === "sessions"
-    ? [65, 82, 105, 62, 125, 125, 105]
-    : [58, 75, 100, 60, 82, 112, 112, 68];
+    ? [34, 65, 82, 105, 62, 125, 125, 105]
+    : [34, 62, 82, 112, 90, 135, 135, 78];
   const tableWidth = widths.reduce((sum, width) => sum + width, 0);
   const scale = (pageWidth - margin * 2) / tableWidth;
   const colWidths = widths.map(width => width * scale);
@@ -37,12 +37,13 @@ function downloadReportPdf({ rows, type, title, start, end }) {
     return `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m ${seconds % 60}s`;
   };
 
-  const data = (rows || []).map(row => type === "sessions"
-    ? [row.employee_id, row.employee_name || "-", row.application_name,
+  // Serial numbers continue across PDF pages (1, 2, 3, ...).
+  const data = (rows || []).map((row, index) => type === "sessions"
+    ? [index + 1, row.employee_id, row.employee_name || "-", row.application_name,
        fmtDate(row.login_timestamp), fmtDateTime(row.login_timestamp),
        fmtDateTime(row.logout_timestamp), fmtDuration(row.session_duration_seconds)]
-    : [row.employee_id, row.employee_name || "-", row.application_name,
-       fmtDate(row.entry_timestamp), row.page_name, fmtDateTime(row.entry_timestamp),
+    : [index + 1, row.employee_id, row.employee_name || "-", row.application_name,
+       row.page_name, fmtDateTime(row.entry_timestamp),
        fmtDateTime(row.exit_timestamp), fmtDuration(row.page_duration_seconds)]);
 
   const rowsPerPage = 20;
@@ -72,12 +73,30 @@ function downloadReportPdf({ rows, type, title, start, end }) {
     };
 
     let y = pageHeight - 34;
-    text(margin, y, 15, `User Activity Tracking - ${title}`, true);
+    // Center the report heading horizontally on every PDF page.
+    // Approximate Helvetica-Bold glyph widths (in 1/1000 em) for accurate placement.
+    const boldWidths = {
+      " ": 278, "!": 333, '"': 474, "#": 556, "$": 556, "%": 889, "&": 722,
+      "'": 238, "(": 333, ")": 333, "*": 389, "+": 584, ",": 278, "-": 333,
+      ".": 278, "/": 278, "0": 556, "1": 556, "2": 556, "3": 556, "4": 556,
+      "5": 556, "6": 556, "7": 556, "8": 556, "9": 556, ":": 333, ";": 333,
+      "<": 584, "=": 584, ">": 584, "?": 611, "@": 975, "A": 722, "B": 667,
+      "C": 722, "D": 722, "E": 667, "F": 611, "G": 778, "H": 722, "I": 278,
+      "J": 556, "K": 722, "L": 611, "M": 833, "N": 722, "O": 778, "P": 667,
+      "Q": 778, "R": 722, "S": 556, "T": 611, "U": 722, "V": 667, "W": 944,
+      "X": 667, "Y": 611, "Z": 611, "a": 556, "b": 611, "c": 556, "d": 611,
+      "e": 556, "f": 333, "g": 611, "h": 611, "i": 278, "j": 278, "k": 556,
+      "l": 278, "m": 889, "n": 611, "o": 611, "p": 611, "q": 611, "r": 389,
+      "s": 556, "t": 333, "u": 611, "v": 556, "w": 778, "x": 556, "y": 556,
+      "z": 500
+    };
+    const titleValue = ascii(title);
+    const titleWidth = [...titleValue].reduce((sum, character) =>
+      sum + (boldWidths[character] ?? 556), 0) * 15 / 1000;
+    text((pageWidth - titleWidth) / 2, y, 15, titleValue, true);
     y -= 19;
     text(margin, y, 8, `Generated: ${new Date().toLocaleString()}   Date range: ${start || "All"} to ${end || "All"}`);
-    y -= 17;
-    text(margin, y, 8, `Total records: ${data.length}    Page ${pageIndex + 1} of ${chunks.length}`, true);
-    y -= 17;
+    y -= 20;
 
     commands.push("0.12 0.25 0.40 rg");
     commands.push(`${margin} ${(y - 4).toFixed(2)} ${pageWidth - margin * 2} 18 re f`);
@@ -102,6 +121,9 @@ function downloadReportPdf({ rows, type, title, start, end }) {
       line(margin, y - 4, pageWidth - margin, y - 4);
       y -= 22;
     });
+
+    // Page number footer on every PDF page.
+    text(pageWidth - margin - 52, 18, 8, `Page ${pageIndex + 1} of ${chunks.length}`);
 
     const stream = commands.join("\n");
     const contentId = addObject(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
@@ -310,7 +332,7 @@ export default function ReportsPage({ applicationName = "" }) {
       <div className="table-wrap"><table><thead><tr>{type==="sessions"?
         <><th>User ID</th><th>User Name</th><th>Project</th><th>Date</th><th>Login Time</th><th>Logout Time</th><th>Overall Duration</th></>:
         <><th>User ID</th><th>User Name</th><th>Project</th><th>Date</th><th>Page Name</th><th>Entry Time</th><th>Exit Time</th><th>Duration</th></>}</tr></thead>
-        <tbody>{visibleRows.map((r,i)=><tr key={r.session_id||r.page_visit_id||i}>
+        <tbody>{visibleRows.map((r,i)=><tr key={type === "sessions" ? (r.session_id || `session-${i}`) : (r.page_visit_id || `page-visit-${i}`)}>
           <td>{r.employee_id}</td><td>{r.employee_name||"-"}</td><td>{r.application_name}</td>
           {type==="sessions"?<><td>{r.login_timestamp?new Date(r.login_timestamp).toLocaleDateString():"-"}</td><td>{formatDateTime(r.login_timestamp)}</td><td>{formatDateTime(r.logout_timestamp)}</td><td>{formatDuration(r.session_duration_seconds)}</td></>:
           <><td>{r.entry_timestamp?new Date(r.entry_timestamp).toLocaleDateString():"-"}</td><td>{r.page_name}</td><td>{formatDateTime(r.entry_timestamp)}</td><td>{formatDateTime(r.exit_timestamp)}</td><td>{formatDuration(r.page_duration_seconds)}</td></>}</tr>)}</tbody>
