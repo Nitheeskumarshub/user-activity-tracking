@@ -1,4 +1,4 @@
-# Employee Activity Tracking System
+# User Activity Tracking System
 
 A production-oriented, reusable tracking module for existing React apps,
 with a FastAPI backend and PostgreSQL storage.
