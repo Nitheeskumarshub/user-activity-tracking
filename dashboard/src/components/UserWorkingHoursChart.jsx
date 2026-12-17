@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 function formatHours(seconds) {
   const hours = Math.max(0, Number(seconds || 0) / 3600);
@@ -48,6 +48,29 @@ export default function UserWorkingHoursChart({
   onBarClick,
   onBack,
 }) {
+  const chartViewportRef = useRef(null);
+  const [viewportWidth, setViewportWidth] = useState(0);
+
+  useEffect(() => {
+    const element = chartViewportRef.current;
+    if (!element) return undefined;
+
+    const updateWidth = () => {
+      const measuredWidth = Math.floor(element.getBoundingClientRect().width);
+      if (measuredWidth > 0) setViewportWidth(measuredWidth);
+    };
+
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateWidth);
+      return () => window.removeEventListener("resize", updateWidth);
+    }
+
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
   const rows = useMemo(() => [...data]
     .map((item) => ({
       ...item,
@@ -60,9 +83,17 @@ export default function UserWorkingHoursChart({
     }))
     .sort((a, b) => b.hours - a.hours), [data, category]);
 
-  const width = Math.max(960, rows.length * 150 + 120);
+  // Size the plot so exactly seven categories fit in the visible viewport.
+  // Additional categories extend the SVG and are reached with horizontal scrolling.
   const left = 104;
   const right = 34;
+  const minimumSlotWidth = 120;
+  const visiblePlotWidth = Math.max(
+    minimumSlotWidth * 7,
+    (viewportWidth || 0) - left - right
+  );
+  const slotWidth = visiblePlotWidth / 7;
+  const width = Math.max(960, left + right + rows.length * slotWidth);
   const top = 34;
   const bottom = 125;
   const maxHours = Math.max(0, ...rows.map((item) => item.hours));
@@ -98,8 +129,8 @@ export default function UserWorkingHoursChart({
         <div className="chart-empty">No working-time data is available for the selected filters.</div>
       ) : (
         <>
-          <div className="working-hours-chart-wrap">
-            <svg className="working-hours-chart" viewBox={`0 0 ${width} ${height}`} role="img"
+          <div className="working-hours-chart-wrap" ref={chartViewportRef}>
+            <svg className="working-hours-chart" style={{ width: `${width}px` }} viewBox={`0 0 ${width} ${height}`} role="img"
               aria-label={category === "user" ? "Working hours by user" : category === "page" ? "Working hours by page" : "Working hours by project"}>
               {scale.ticks.map((tick, index) => {
                 const y = top + plotHeight - (tick / scale.axisMax) * plotHeight;

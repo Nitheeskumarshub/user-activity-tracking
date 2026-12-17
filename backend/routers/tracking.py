@@ -38,6 +38,8 @@ def track_logout(payload: LogoutEvent, db: Session = Depends(get_db)):
     session = db.query(EmployeeSession).filter(EmployeeSession.session_id == payload.session_id).first()
     if not session:
         raise HTTPException(404, "Session not found")
+    if payload.employee_id != session.employee_id:
+        raise HTTPException(409, "Employee ID does not match the tracking session")
     if session.logout_timestamp:
         return {"status": "already_recorded"}
     session.logout_timestamp = payload.logout_timestamp
@@ -80,6 +82,11 @@ def page_exit(payload: PageExitEvent, db: Session = Depends(get_db)):
     page = db.query(PageActivity).filter(PageActivity.page_visit_id == payload.page_visit_id).first()
     if not page:
         raise HTTPException(404, "Page visit not found")
+    # A page visit belongs to exactly one browser login session. Reject
+    # mismatched requests instead of allowing one login context to close
+    # another context's page visit.
+    if page.session_id != payload.session_id or page.employee_id != payload.employee_id:
+        raise HTTPException(409, "Page visit does not belong to this tracking session")
     if page.exit_timestamp:
         return {"status": "already_recorded"}
     page.exit_timestamp = payload.exit_timestamp
@@ -104,6 +111,8 @@ def heartbeat(payload: HeartbeatEvent, db: Session = Depends(get_db)):
 
     if not session:
         raise HTTPException(404, "Session not found")
+    if payload.employee_id != session.employee_id:
+        raise HTTPException(409, "Employee ID does not match the tracking session")
 
     # Never reactivate a completed or expired session
     if session.session_status != "ACTIVE" or session.logout_timestamp is not None:

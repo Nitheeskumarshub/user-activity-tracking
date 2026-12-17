@@ -985,14 +985,36 @@ button.secondary:disabled {
   background: #316fe0;
 }
 .working-hours-chart-wrap {
+  display: block;
+  position: relative;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   overflow-x: auto;
-  padding: 4px 0 0;
+  overflow-y: hidden;
+  padding: 4px 0 12px;
+  scrollbar-width: auto;
+  scrollbar-color: #9aa9ba #edf1f6;
+  overscroll-behavior-x: contain;
+}
+.working-hours-chart-wrap::-webkit-scrollbar {
+  height: 12px;
+}
+.working-hours-chart-wrap::-webkit-scrollbar-track {
+  background: #edf1f6;
+  border-radius: 8px;
+}
+.working-hours-chart-wrap::-webkit-scrollbar-thumb {
+  background: #9aa9ba;
+  border: 2px solid #edf1f6;
+  border-radius: 8px;
 }
 .working-hours-chart {
   display: block;
-  width: 100%;
-  min-width: 540px;
+  flex: none;
+  width: auto;
+  min-width: 960px;
+  max-width: none;
   height: auto;
   overflow: visible;
 }
@@ -1078,7 +1100,7 @@ button.secondary:disabled {
 @media (max-width: 700px) {
   .working-hours-panel { padding: 17px 14px 13px; }
   .working-hours-heading { gap: 10px; flex-wrap: wrap; }
-  .working-hours-chart { min-width: 520px; }
+
 }
 
 /* Dark theme project navigation refinement:
@@ -2259,4 +2281,335 @@ html body:has(.workspace[data-theme="dark"]) .employee-options-portal .employee-
 }
 html body:has(.workspace[data-theme="dark"]) .employee-options-portal input[type="checkbox"] {
   accent-color: #3478d4;
+}
+
+
+/* Clickable dashboard KPI cards and Active Users details */
+.summary-card {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: default;
+  transition: border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.summary-card:disabled {
+  opacity: 1;
+}
+.summary-card.summary-card-interactive {
+  cursor: pointer;
+}
+.summary-card.summary-card-interactive:hover,
+.summary-card.summary-card-interactive:focus-visible {
+  border-color: #3978d4;
+  box-shadow: 0 4px 14px rgba(35, 91, 160, .14);
+  outline: none;
+  transform: translateY(-1px);
+}
+.summary-card.summary-card-selected {
+  border-color: #3978d4;
+  box-shadow: 0 0 0 2px rgba(57, 120, 212, .12);
+}
+.summary-card .label,
+.summary-card .value {
+  display: block;
+}
+.summary-card-hint {
+  margin-top: 8px;
+  color: #3978d4;
+  font-size: 11px;
+  font-weight: 650;
+}
+.workspace[data-theme="dark"] .summary-card-hint { color: #8bb8ff; }
+
+.active-users-section {
+  margin-top: 18px;
+  padding: 20px;
+  background: var(--panel-bg, #fff);
+  border: 1px solid var(--panel-border, #dfe5ec);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(20, 43, 70, .04);
+}
+.active-users-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.active-users-intro h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  color: var(--text-primary, #1e293b);
+}
+.active-users-intro p {
+  margin: 0;
+  color: var(--text-muted, #64748b);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.active-users-count {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border-radius: 999px;
+  background: #eaf8f0;
+  color: #167548;
+  font-size: 12px;
+  font-weight: 700;
+}
+.active-users-table-wrap { width: 100%; overflow-x: auto; }
+.active-users-table { width: 100%; min-width: 850px; border-collapse: separate; border-spacing: 0; }
+.active-users-table th {
+  padding: 13px 14px;
+  background: #1a385f;
+  color: #fff;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .035em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.active-users-table th:first-child { border-radius: 8px 0 0 0; }
+.active-users-table th:last-child { border-radius: 0 8px 0 0; }
+.active-users-table td {
+  padding: 13px 14px;
+  border-bottom: 1px solid #e3e9f0;
+  color: var(--text-primary, #263746);
+  font-size: 13px;
+  vertical-align: middle;
+}
+.active-users-table tbody tr:hover { background: rgba(47, 117, 181, .045); }
+.active-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #e8f7ee;
+  color: #167548;
+  font-size: 11px;
+  font-weight: 750;
+}
+.active-status-pill::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1eaa63;
+}
+.active-users-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 30px 18px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+  text-align: center;
+  color: #64748b;
+}
+.active-users-empty strong { color: var(--text-primary, #263746); }
+.workspace[data-theme="dark"] .active-users-section {
+  background: #242424;
+  border-color: #3a3a3a;
+}
+.workspace[data-theme="dark"] .active-users-intro h3,
+.workspace[data-theme="dark"] .active-users-table td,
+.workspace[data-theme="dark"] .active-users-empty strong {
+  color: #f2f0ed;
+}
+.workspace[data-theme="dark"] .active-users-intro p { color: #aaa; }
+.workspace[data-theme="dark"] .active-users-table td { border-bottom-color: #3a3a3a; }
+.workspace[data-theme="dark"] .active-users-table tbody tr:hover { background: rgba(110, 160, 230, .08); }
+.workspace[data-theme="dark"] .active-users-empty { border-color: #4a4a4a; color: #aaa; }
+
+@media (max-width: 760px) {
+  .active-users-section { padding: 14px; }
+  .active-users-intro { flex-direction: column; }
+}
+
+
+/* Summary KPI cards: neutral by default; blue only when selected.
+   Scoped to the dashboard workspace so Overview and every project Dashboard
+   share the same light/dark theme behavior. */
+.workspace[data-theme="light"] .cards > .summary-card,
+.workspace:not([data-theme="dark"]) .cards > .summary-card {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #172033 !important;
+  border: 1px solid #d8e1ec !important;
+  box-shadow: 0 2px 8px rgba(20, 45, 75, 0.06) !important;
+}
+.workspace[data-theme="light"] .cards > .summary-card .label,
+.workspace:not([data-theme="dark"]) .cards > .summary-card .label {
+  color: #64748b !important;
+}
+.workspace[data-theme="light"] .cards > .summary-card .value,
+.workspace:not([data-theme="dark"]) .cards > .summary-card .value {
+  color: #172033 !important;
+}
+.workspace[data-theme="light"] .cards > .summary-card:not(.summary-card-selected):hover,
+.workspace:not([data-theme="dark"]) .cards > .summary-card:not(.summary-card-selected):hover {
+  background: #ffffff !important;
+  border-color: #3978d4 !important;
+}
+.workspace[data-theme="dark"] .cards > .summary-card {
+  background: #151515 !important;
+  background-color: #151515 !important;
+  color: #f5f5f5 !important;
+  border: 1px solid #333333 !important;
+  box-shadow: none !important;
+}
+.workspace[data-theme="dark"] .cards > .summary-card .label {
+  color: #b8b8b8 !important;
+}
+.workspace[data-theme="dark"] .cards > .summary-card .value {
+  color: #f5f5f5 !important;
+}
+.workspace[data-theme="dark"] .cards > .summary-card:not(.summary-card-selected):hover {
+  background: #151515 !important;
+  border-color: #3978d4 !important;
+}
+/* Selected KPI card is the only card with a blue fill. */
+.workspace .cards > .summary-card.summary-card-selected,
+.workspace .cards > .summary-card.summary-card-selected:hover,
+.workspace .cards > .summary-card.summary-card-selected:focus-visible {
+  background: #3978d4 !important;
+  background-color: #3978d4 !important;
+  border: 1px solid #2f70c9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(57, 120, 212, 0.2) !important;
+}
+.workspace .cards > .summary-card.summary-card-selected .label,
+.workspace .cards > .summary-card.summary-card-selected .value,
+.workspace .cards > .summary-card.summary-card-selected .summary-card-hint {
+  color: #ffffff !important;
+}
+
+
+/* Active Users page: keep its date range controls above the KPI cards,
+   matching the Overview and project dashboard page hierarchy. */
+.active-users-filter-row {
+  width: 100%;
+  margin: 0 0 14px;
+}
+.active-users-filter-row > .filters {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(180px, 1fr)) minmax(130px, 180px);
+  align-items: end;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 11px;
+}
+.active-users-filter-row > .filters input,
+.active-users-filter-row > .filters select {
+  width: 100%;
+  min-width: 0;
+  height: 42px;
+}
+.active-users-filter-row > .filters button {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+}
+@media (max-width: 700px) {
+  .active-users-filter-row > .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .active-users-filter-row > .filters button {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 480px) {
+  .active-users-filter-row > .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .active-users-filter-row > .filters button {
+    grid-column: auto;
+  }
+}
+
+
+/* Active Users: keep the empty-state message centered and uncluttered. */
+.active-users-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.active-users-section .active-users-empty {
+  display: flex;
+  min-height: 138px;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 9px;
+  color: var(--text-primary, #263746);
+}
+.active-users-section .active-users-empty strong {
+  color: var(--text-primary, #263746);
+  font-size: 16px;
+  font-weight: 700;
+}
+.workspace[data-theme="dark"] .active-users-section .active-users-empty {
+  border-color: #4a4a4a;
+  color: #f2f0ed;
+}
+.workspace[data-theme="dark"] .active-users-section .active-users-empty strong {
+  color: #f2f0ed;
+}
+
+/* Final visual refinement: neutral dark KPI cards; blue only for the active card. */
+html body .workspace[data-theme="dark"] .cards > button.summary-card:not(.summary-card-selected),
+html body .workspace[data-theme="dark"] .cards > button.summary-card:not(.summary-card-selected):hover,
+html body .workspace[data-theme="dark"] .cards > button.summary-card:not(.summary-card-selected):focus,
+html body .workspace[data-theme="dark"] .cards > button.summary-card:not(.summary-card-selected):focus-visible {
+  background: #151515 !important;
+  background-color: #151515 !important;
+  color: #f5f5f5 !important;
+  border: 1px solid #333333 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html body .workspace[data-theme="dark"] .cards > button.summary-card:not(.summary-card-selected) .label {
+  color: #b8b8b8 !important;
+}
+html body .workspace[data-theme="dark"] .cards > button.summary-card:not(.summary-card-selected) .value {
+  color: #f5f5f5 !important;
+}
+html body .workspace[data-theme="dark"] .cards > button.summary-card.summary-card-selected,
+html body .workspace[data-theme="dark"] .cards > button.summary-card.summary-card-selected:hover,
+html body .workspace[data-theme="dark"] .cards > button.summary-card.summary-card-selected:focus-visible {
+  background: #3978d4 !important;
+  background-color: #3978d4 !important;
+  border: 1px solid #2f70c9 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 0 2px rgba(57, 120, 212, 0.2) !important;
+}
+html body .workspace[data-theme="dark"] .cards > button.summary-card.summary-card-selected .label,
+html body .workspace[data-theme="dark"] .cards > button.summary-card.summary-card-selected .value {
+  color: #ffffff !important;
+}
+
+/* Slimmer horizontal scrollbar: preserve its width/scroll behavior. */
+.working-hours-chart-wrap {
+  scrollbar-width: thin;
+}
+.working-hours-chart-wrap::-webkit-scrollbar {
+  height: 7px;
+}
+.working-hours-chart-wrap::-webkit-scrollbar-track {
+  border-radius: 7px;
+}
+.working-hours-chart-wrap::-webkit-scrollbar-thumb {
+  border-width: 1px;
+  border-radius: 7px;
 }

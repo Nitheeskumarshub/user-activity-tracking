@@ -1,6 +1,12 @@
 import { formatDuration } from "../api";
 
-export default function SummaryCards({ summary, totalProjects = 0, hideTotalProjects = false }) {
+export default function SummaryCards({
+  summary,
+  totalProjects = 0,
+  hideTotalProjects = false,
+  onCardClick,
+  activeCard = "",
+}) {
   const s = summary || {};
   const cards = [
     ...(!hideTotalProjects ? [{ label: "Total Projects", value: totalProjects }] : []),
@@ -11,12 +17,23 @@ export default function SummaryCards({ summary, totalProjects = 0, hideTotalProj
   ];
   return (
     <div className="cards">
-      {cards.map((c) => (
-        <div className="card" key={c.label}>
-          <div className="label">{c.label}</div>
-          <div className="value">{c.value}</div>
-        </div>
-      ))}
+      {cards.map((c) => {
+        const interactive = ["Total Projects", "Total Users", "Active Users"].includes(c.label) && Boolean(onCardClick);
+        return (
+          <button
+            type="button"
+            className={`card summary-card${interactive ? " summary-card-interactive" : ""}${activeCard === c.label ? " summary-card-selected" : ""}`}
+            key={c.label}
+            onClick={interactive ? () => onCardClick(c.label) : undefined}
+            disabled={!interactive}
+            aria-label={interactive ? `${c.label}: ${c.value}. Open details` : c.label}
+            title={interactive ? `Open ${c.label.toLowerCase()} details` : undefined}
+          >
+            <span className="label">{c.label}</span>
+            <span className="value">{c.value}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }

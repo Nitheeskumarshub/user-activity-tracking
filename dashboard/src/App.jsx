@@ -8,6 +8,7 @@ import SessionPageActivities from "./components/SessionPageActivities";
 import ManagementPages from "./components/ManagementPages";
 import SettingsPage from "./components/SettingsPage";
 import ReportsPage from "./components/ReportsPage";
+import ActiveUsersTable from "./components/ActiveUsersTable";
 
 function SettingsIcon() {
   return (
@@ -35,6 +36,9 @@ export default function App() {
   const [chartLoading, setChartLoading] = useState(false);
   const [chartError, setChartError] = useState("");
   const [sessions, setSessions] = useState([]);
+  const [activeUserSessions, setActiveUserSessions] = useState([]);
+  const [activeUsersLoading, setActiveUsersLoading] = useState(false);
+  const [activeUsersError, setActiveUsersError] = useState("");
   const [sessionTotal, setSessionTotal] = useState(0);
   const [sessionPage, setSessionPage] = useState(1);
   const SESSION_PAGE_SIZE = 50;
@@ -42,6 +46,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
+  const [sessionReturnView, setSessionReturnView] = useState("overview");
   const [selectedChartItem, setSelectedChartItem] = useState(null);
   const [chartDetailWorkingHours, setChartDetailWorkingHours] = useState([]);
   const [chartDetailLoading, setChartDetailLoading] = useState(false);
@@ -50,6 +55,10 @@ export default function App() {
   const [pageChartLoading, setPageChartLoading] = useState(false);
   const [pageChartError, setPageChartError] = useState("");
   const [activeView, setActiveView] = useState("overview");
+  const [activeUsersSource, setActiveUsersSource] = useState("overview");
+  const [overviewMetric, setOverviewMetric] = useState("projects");
+  const [selectedSummaryCard, setSelectedSummaryCard] = useState("");
+  const [overallUserHours, setOverallUserHours] = useState([]);
   const [settingsSection, setSettingsSection] = useState("admins");
   const [selectedProject, setSelectedProject] = useState("");
   const [expandedProjects, setExpandedProjects] = useState({});
@@ -72,7 +81,11 @@ export default function App() {
     return () => { cancelled = true; };
   }, [token]);
 
-  const applicationFilter = ["project", "projectReports"].includes(activeView) || ((["chartDetails", "pageHours"].includes(activeView)) && selectedChartItem?.source === "project") ? selectedProject : "";
+  const applicationFilter =
+    ["project", "projectReports"].includes(activeView) ||
+    (activeView === "activeUsers" && activeUsersSource === "project") ||
+    (["chartDetails", "pageHours"].includes(activeView) && selectedChartItem?.source === "project")
+      ? selectedProject : "";
   const sessionParams = useMemo(() => ({
     employee_id: filters.employee_id || undefined,
     employee_name: filters.employee_name || undefined,
@@ -150,21 +163,52 @@ export default function App() {
     if (!token || activeView !== "overview") return;
     let cancelled = false;
     api.managementAnalytics({}).then(result => {
-      if (!cancelled) setProjectHours((result.application_usage || []).map(item => ({
-        application_name: item.application_name, seconds: item.seconds || 0
-      })));
-    }).catch(() => { if (!cancelled) setProjectHours([]); });
+      if (!cancelled) {
+        setProjectHours((result.application_usage || []).map(item => ({
+          application_name: item.application_name, seconds: item.seconds || 0
+        })));
+        setOverallUserHours(result.employee_working_hours || []);
+      }
+    }).catch(() => { if (!cancelled) { setProjectHours([]); setOverallUserHours([]); } });
     return () => { cancelled = true; };
   }, [token, activeView]);
 
+  // Fetch current ACTIVE sessions separately from the paginated historical session list.
+  useEffect(() => {
+    if (!token || activeView !== "activeUsers") {
+      setActiveUserSessions([]);
+      setActiveUsersError("");
+      return;
+    }
+    let cancelled = false;
+    setActiveUsersLoading(true);
+    setActiveUsersError("");
+    api.sessions({
+      application_name: activeUsersSource === "project" ? (selectedProject || undefined) : undefined,
+      session_status: "ACTIVE",
+      page: 1,
+      page_size: 500,
+    }).then(result => {
+      if (!cancelled) setActiveUserSessions(result.items || []);
+    }).catch(err => {
+      if (!cancelled) setActiveUsersError(
+        err?.response?.data?.detail || err.message || "Unable to load active users."
+      );
+    }).finally(() => {
+      if (!cancelled) setActiveUsersLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [token, activeView, selectedProject, activeUsersSource]);
+
   function openSessionDetails(session) {
+    setSessionReturnView(activeView);
     setSelectedSession(session);
     setActiveView("pageActivities");
   }
 
   function backToSessions() {
     setSelectedSession(null);
-    setActiveView(selectedChartItem ? "chartDetails" : (selectedProject ? "project" : "overview"));
+    setActiveView(sessionReturnView || (selectedChartItem ? "chartDetails" : (selectedProject ? "project" : "overview")));
   }
 
   function openChartDetails(item) {
@@ -186,8 +230,21 @@ export default function App() {
     setActiveView("pageHours");
   }
 
+  // Overview's Total Users chart should skip the intermediate user-working-hours
+  // detail chart and open the selected employee's page-working-hours directly.
+  function openOverviewPageHours(item) {
+    setSelectedChartItem({
+      ...item,
+      source: "overview",
+      application_name: item.application_name || undefined,
+      selected_employee_id: item.employee_id,
+      selected_employee_name: item.employee_name || item.employee_id,
+    });
+    setSelectedSession(null);
+    setActiveView("pageHours");
+  }
+
   // Project dashboards go directly from the selected user's bar to page hours.
-  // Overview keeps its existing Project -> User -> Page drill-down flow.
   function openProjectPageHours(item) {
     setSelectedChartItem({
       ...item,
@@ -203,6 +260,10 @@ export default function App() {
     if (selectedChartItem?.source === "project") {
       setSelectedChartItem(null);
       setActiveView("project");
+    } else if (selectedChartItem?.source === "overview") {
+      setSelectedChartItem(null);
+      setActiveView("overview");
+      setOverviewMetric("users");
     } else {
       setActiveView("chartDetails");
     }
@@ -293,13 +354,17 @@ export default function App() {
   }
 
   function showOverview() {
+    setSelectedSummaryCard("");
     setActiveView("overview");
+    setActiveUsersSource("overview");
+    setOverviewMetric("projects");
     setSelectedProject("");
     setSelectedSession(null);
     setFilters({ employee_id: "", employee_name: "", application_name: "", page_name: "", session_status: "", date_from: "", date_to: "" });
   }
 
   function showProject(name) {
+    setSelectedSummaryCard("");
     setSelectedProject(name);
     setActiveView("project");
     setSelectedSession(null);
@@ -350,7 +415,7 @@ export default function App() {
           <button className={`nav-link settings-link ${activeView === "settings" ? "active" : ""}`} onClick={() => { setActiveView("settings"); setSelectedProject(""); }}>
             <SettingsIcon /><span>Settings</span>
           </button>
-          <button className={`nav-link ${activeView === "overview" ? "active" : ""}`} onClick={showOverview}>
+          <button className={`nav-link ${activeView === "overview" || (activeView === "activeUsers" && activeUsersSource === "overview") ? "active" : ""}`} onClick={showOverview}>
             <svg className="overview-nav-icon" viewBox="0 0 24 24" aria-hidden="true">
               <rect x="3" y="3" width="8" height="8" rx="1" />
               <rect x="13" y="3" width="8" height="8" rx="1" />
@@ -363,7 +428,13 @@ export default function App() {
           <div className="project-list">
             {projectCounts.map((project) => {
               const isExpanded = Boolean(expandedProjects[project.name]);
-              const isSelected = selectedProject === project.name && ["project", "projectReports"].includes(activeView);
+              // Keep the project's Dashboard navigation highlighted throughout
+              // dashboard-related views, including Active Users and drill-downs.
+              const isProjectDashboardView =
+                ["project", "projectReports"].includes(activeView) ||
+                (activeView === "activeUsers" && activeUsersSource === "project") ||
+                (["chartDetails", "pageHours"].includes(activeView) && selectedChartItem?.source === "project");
+              const isSelected = selectedProject === project.name && isProjectDashboardView;
               return (
                 <div className={`project-nav-group ${isSelected ? "project-selected" : ""}`} key={project.name}>
                   <button
@@ -384,7 +455,7 @@ export default function App() {
                     <div className="project-subnav">
                       <button
                         type="button"
-                        className={`project-subnav-link ${isSelected && activeView === "project" ? "active" : ""}`}
+                        className={`project-subnav-link ${isSelected && activeView !== "projectReports" ? "active" : ""}`}
                         onClick={() => showProject(project.name)}
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="1" /><rect x="13" y="3" width="8" height="8" rx="1" /><rect x="3" y="13" width="8" height="8" rx="1" /><rect x="13" y="13" width="8" height="8" rx="1" /></svg>
@@ -392,7 +463,7 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        className={`project-subnav-link ${isSelected && activeView === "projectReports" ? "active" : ""}`}
+                        className={`project-subnav-link ${selectedProject === project.name && activeView === "projectReports" ? "active" : ""}`}
                         onClick={() => {
                           setSelectedProject(project.name);
                           setActiveView("projectReports");
@@ -441,7 +512,8 @@ export default function App() {
               <span className="breadcrumb-root">User Activity Tracking</span>
               {activeView === "settings" ? (
                 <><span className="breadcrumb-separator">›</span><span>Settings</span><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">{settingsSection === "admins" ? "Admin Management" : settingsSection === "security" ? "Security" : "System Configuration"}</span></>
-              ) : activeView === "overview" ? (
+              ) : activeView === "overview" ||
+                  (activeView === "activeUsers" && activeUsersSource === "overview") ? (
                 <><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">Overview</span></>
               ) : activeView === "chartDetails" ? (
                 <><span className="breadcrumb-separator">›</span><span>{selectedChartItem?.application_name || "Project"}</span><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">User Working Hours</span></>
@@ -449,7 +521,8 @@ export default function App() {
                 <><span className="breadcrumb-separator">›</span><span>{selectedChartItem?.application_name || "Project"}</span><span className="breadcrumb-separator">›</span><span>{selectedChartItem?.selected_employee_name || "User"}</span><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">Page Working Hours</span></>
               ) : activeView === "pageActivities" ? (
                 <><span className="breadcrumb-separator">›</span><span>{selectedProject || selectedSession?.application_name || "Project"}</span><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">Session Details</span></>
-              ) : ["project", "projectReports"].includes(activeView) ? (
+              ) : ["project", "projectReports"].includes(activeView) ||
+                  (activeView === "activeUsers" && activeUsersSource === "project") ? (
                 <><span className="breadcrumb-separator">›</span><span>{selectedProject}</span><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">{activeView === "projectReports" ? "Reports" : "Dashboard"}</span></>
               ) : (
                 <><span className="breadcrumb-separator">›</span><span className="breadcrumb-current">{activeView.charAt(0).toUpperCase() + activeView.slice(1)}</span></>
@@ -488,11 +561,13 @@ export default function App() {
                 <div className={activeView === "overview" ? "overview-heading-title" : ""}>
                   {["project", "projectReports"].includes(activeView) ? (
                     <h2>{activeView === "projectReports" ? "Reports" : "Dashboard"}</h2>
+                  ) : activeView === "activeUsers" ? (
+                    <h2>{activeUsersSource === "overview" ? "Overview" : "Dashboard"}</h2>
                   ) : (
                     <h2>Overview</h2>
                   )}
                 </div>
-                {(activeView === "overview" || activeView === "project" ||
+                {(activeView === "overview" || activeView === "project" || activeView === "activeUsers" ||
                   (["chartDetails", "pageHours"].includes(activeView) && ["overview", "project"].includes(selectedChartItem?.source))) ? (
                   <Filters compact filters={filters} setFilters={setFilters} onApply={load} />
                 ) : (
@@ -507,10 +582,34 @@ export default function App() {
                 summary={summary}
                 totalProjects={applications.length}
                 hideTotalProjects={activeView === "project" ||
+                  (activeView === "activeUsers" && activeUsersSource === "project") ||
                   (["chartDetails", "pageHours"].includes(activeView) && selectedChartItem?.source === "project")}
+                onCardClick={(label) => {
+                  setSelectedSummaryCard(label);
+                  setSelectedSession(null);
+                  setSelectedChartItem(null);
+                  if (["overview", "activeUsers"].includes(activeView) && activeUsersSource === "overview") {
+                    if (label === "Total Projects") {
+                      setActiveView("overview");
+                      setOverviewMetric("projects");
+                    } else if (label === "Total Users") {
+                      setActiveView("overview");
+                      setOverviewMetric("users");
+                    } else if (label === "Active Users") {
+                      setActiveUsersSource("overview");
+                      setActiveView("activeUsers");
+                    }
+                  } else if (label === "Total Users") {
+                    setActiveView("project");
+                  } else if (label === "Active Users") {
+                    setActiveUsersSource("project");
+                    setActiveView("activeUsers");
+                  }
+                }}
+                activeCard={selectedSummaryCard}
               />
 
-              {activeView !== "overview" && activeView !== "project" &&
+              {activeView !== "overview" && activeView !== "project" && activeView !== "activeUsers" &&
                 !(["chartDetails", "pageHours"].includes(activeView) && ["overview", "project"].includes(selectedChartItem?.source)) && (
                 <Filters
                   filters={filters}
@@ -520,12 +619,38 @@ export default function App() {
                   employeeNames={[...new Set(sessions.map((item) => item.employee_name).filter(Boolean))].sort()}
                 />
               )}
+
               {loading && <div className="status-message">Loading activity data...</div>}
               {error && <div className="error-message">{String(error)}</div>}
 
-              {activeView === "overview" && (
+              {activeView === "activeUsers" && (
+                <div className="active-users-section">
+                  <div className="section-heading working-hours-heading active-users-section-heading">
+                    <div className="working-hours-title">
+                      <h2>Active Users</h2>
+                    </div>
+                    <span className="active-users-count">{activeUserSessions.length} active session{activeUserSessions.length === 1 ? "" : "s"}</span>
+                  </div>
+                  {activeUsersLoading && <div className="status-message">Loading active users...</div>}
+                  {activeUsersError && <div className="error-message">{activeUsersError}</div>}
+                  {!activeUsersLoading && !activeUsersError && activeUserSessions.length > 0 && (
+                    <ActiveUsersTable sessions={activeUserSessions} onViewSession={openSessionDetails} />
+                  )}
+                  {!activeUsersLoading && !activeUsersError && activeUserSessions.length === 0 && (
+                    <div className="active-users-empty">
+                      <strong>No active users at the moment</strong>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {activeView === "overview" && overviewMetric === "projects" && (
                 <UserWorkingHoursChart data={projectHours} category="project"
                   title="Project Working Hours" onBarClick={openChartDetails} />
+              )}
+              {activeView === "overview" && overviewMetric === "users" && (
+                <UserWorkingHoursChart data={overallUserHours} category="user"
+                  title="User Working Hours" onBarClick={openOverviewPageHours} />
               )}
               {activeView === "project" && (
                 <>
